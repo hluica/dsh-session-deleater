@@ -65,3 +65,44 @@
   `GET /session-deleater/api/health` 已挂载（未授权请求返回 401 而非 404）。
   私有面能力值需由已授权页面读取，建议下次冷启动后用 `/health` 复核
   `capabilities` 是否为全 `true`。
+
+## 2026-12-12 修复设置页 401（Web 路由准入）
+
+### 目的与范围
+
+- **问题**：升级到 DSH 0.3.0-rc.1 后，`/session-deleater/api 的 health/preview/delete 路由` 的 owner-only 请求全部返回
+  401 `unauthorized`，设置页显示读取失败。受影响的是本插件经 `$DSH_HOME`
+  文件读写的设置项。
+- **范围**：只改 Host 半的准入函数与路由 handler 签名；客户端、存储路径、
+  文件格式与对外 API 形状不变。
+
+### 可行性
+
+- 0.3 的 `webServer.register` 路由默认 `auth: 'required'`，Web 服务器在调用
+  handler 之前完成来源检查与凭据验证，并把准入的 Peer 作为 handler 的**最后一个
+  参数**传入（`dsh-host-webserver/src/index.ts` 的 `handler(req, res, admission.peer)`）。
+- `ctx.connection.admit(req)` 在 0.3 会读取 `connection.authentication` 子服务；
+  插件作用域未注入它时，Cordis 抛出
+  `cannot get property "connection.authentication" without inject`，原实现的
+  `catch` 把它统一降级成 401——这是本次故障的直接原因。
+- 实测浏览器请求确实携带 Desktop 代理注入的 `dsh-desktop-session` cookie，
+  Web 服务器已判定为 owner（临时观测到 `peerKind: "owner"`）。
+
+### 核心进路
+
+- 选定方案：准入改为「有 Peer 用 Peer 的 `principal.kind`，无 Peer 才回落
+  `admit()`」；回落路径把 `connection.authentication` 加入注入面，
+  模块级 `inject` 增加 `connection.authentication`。
+- handler 改为 `(req, res, peer)` 并把 Peer 传给准入函数。
+- 插件版本按 patch 提升；相关 `scripts/host-contract.mjs` 的注入断言同步。
+
+### 问题与解决办法
+
+- **实际发现**：故障不是 Web 服务器拒绝（那样根本进不到 handler），而是 handler
+  内二次准入抛注入错误后被吞成 401。用临时文件日志确认：修复前 `admit` 抛
+  `cannot get property "connection.authentication" without inject`；修复后浏览器
+  周期轮询返回 `peerKind: "owner"`、`ok: true`、状态 200。
+- **为什么不保留只靠 `admit()` 的旧实现**：重复准入在 0.3 既多余又脆弱；Web
+  服务器已经给出权威 Peer。回落仅用于没有 Web Peer 的载体。
+- **验证**：`npm run verify` 全绿（含 Host 探针的 owner-only 用例）；插件 Host 行
+  `fiberPhase: active`；浏览器轮询/页面读取恢复 200。

@@ -15,15 +15,25 @@ export const ENTRY_ID = 'dsh-session-deleater'
 export const name = 'dsh-session-deleater'
 
 /** Required host services. Other lifecycle services are probed at call time. */
-export const inject = ['webServer', 'connection', 'sessionPersistence']
+export const inject = ['webServer', 'connection', 'connection.authentication', 'sessionPersistence']
 
 /**
  * Owner-only admission for one request.
+ *
+ * DSH 0.3 admits a Web route before calling its handler and passes the admitted
+ * Peer as the handler's last argument; that Peer is the authoritative answer.
+ * The `admit()` fallback covers carriers that supply no Peer, and it needs
+ * `connection.authentication` injected: the service reads that sub-service, so
+ * calling it from a scope without the injection throws.
  * @param ctx - Host context.
  * @param req - Node request.
+ * @param peer - Peer admitted by the Web server, when the carrier supplies one.
  * @returns an admission result.
  */
-function admit(ctx, req) {
+function admit(ctx, req, peer) {
+  if (peer !== undefined) {
+    return peer.principal?.kind === 'owner' ? { ok: true } : { ok: false, status: 403 }
+  }
   try {
     const admission = ctx.connection.admit(req)
     if (admission !== null && typeof admission === 'object' && 'rejection' in admission) {
@@ -56,8 +66,8 @@ export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: API_PREFIX,
-    handler: async (req, res) => {
-      const admission = admit(ctx, req)
+      handler: async (req, res, peer) => {
+      const admission = admit(ctx, req, peer)
       if (!admission.ok) {
         sendJson(res, admission.status, { ok: false, error: admission.status === 401 ? 'unauthorized' : 'forbidden' })
         return

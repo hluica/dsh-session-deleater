@@ -65,7 +65,7 @@ npm test
 
 ## 版本契约
 
-- 插件版本：`0.1.4`；行为、接口或删除范围变化时提升版本。
+- 插件版本：`0.1.5`；行为、接口或删除范围变化时提升版本。
 - 目标 DSH：`0.3.0-rc.1`；`engines.dsh` 与 `peerDependencies["@deepseek-ai/dsh"]` 均为 `^0.3.0-rc.1`。跨 minor 升级仍需重新核对私有面。升级后先运行 `npm run verify`，并检查 `/session-deleater/api/health` 的能力探针。
 - 私有面缺失时：插件仍可加载；冷删除尽量可用；热删除返回 `delete-unsupported`，不静默降级。
 - 本插件的删除语义是“本机安全删除”，不是“provider/备份级彻底删除”。
