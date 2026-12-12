@@ -58,5 +58,10 @@
   通常足够；再加一层 `acceptLowerFormatVersion` 只是与核心列表的既有做法对齐，
   代价可忽略。
 - **验证**：`npm test` 4 项通过（含新标题断言）；`npm run build` 全绿。
-- **待重启**：重启 Host 后核对插件页恢复、删除预览显示真实标题，并确认
-  `/session-deleater/api/health` 的 `capabilities` 全为 `true`。
+- **运行期验证（已在本会话完成）**：重新启用后插件管理器返回
+  `application: applied`，Host 行 `include:dsh-session-deleater` 为
+  `fiberPhase: active`（启动 journal 重放未报错）；客户端
+  `conversation.session.header.actions` 的 `session-deleater-header` active；
+  `GET /session-deleater/api/health` 已挂载（未授权请求返回 401 而非 404）。
+  私有面能力值需由已授权页面读取，建议下次冷启动后用 `/health` 复核
+  `capabilities` 是否为全 `true`。
