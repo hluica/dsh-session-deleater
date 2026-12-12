@@ -193,6 +193,12 @@ test('live session uses the private detach path and closes writers', async () =>
         if (name === 'sessions') return sessions
         if (name === 'agents') return agents
         if (name === 'sessionProjectionCache') return { requireTable() { return table } }
+        if (name === 'sessionProjections') {
+          return {
+            summaryKeys() { return new Set(['title']) },
+            getProjectionsFromCache() { return { asOfSeq: 0, values: { title: '测试会话' }, meta: {} } },
+          }
+        }
         if (name === 'workspaceRegistry') {
           return {
             list() { return [] },
@@ -211,6 +217,7 @@ test('live session uses the private detach path and closes writers', async () =>
     const service = createDeleteService(ctx)
     const preview = await service.preview(f.id)
     assert.equal(preview.hotReady, true)
+    assert.equal(preview.displayTitle, '测试会话', 'the preview title comes from the projection-cache read face')
     const result = await service.deleteSession(f.id, { media: 'keep' })
     assert.equal(result.deleted, true)
     assert.equal(calls.sessionDetach, 1)
