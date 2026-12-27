@@ -35,7 +35,7 @@ async function fixture() {
   const cachePath = join(cacheDir, `${id}.json`)
   await writeFile(cachePath, JSON.stringify({ version: 7, record: { identity: { formatVersion: 4, createdAt: header.createdAt, cwd, isSeeded: false }, rows: {} } }))
 
-  const calls = { detach: 0, unpin: 0, unarchive: 0, removed: [] }
+  const calls = { detach: 0, unpin: 0, unarchive: 0, removed: [], stopRequests: [] }
   const snapshot = {
     header,
     formatStatus: 'current',
@@ -84,7 +84,9 @@ async function fixture() {
       if (name === 'schedule') return undefined
       return undefined
     },
-    async parallel() {},
+    async parallel(name, payload) {
+      if (name === 'workspace/session-stop') calls.stopRequests.push(payload)
+    },
     async waterfall(_name, _request, next) { return next() },
     emit(name, value) { if (name === 'api-session/removed') calls.removed.push(value) },
   }
@@ -115,6 +117,7 @@ test('cold session delete removes log, cache, workspace refs, and emits removal'
     await assert.rejects(stat(f.cachePath), { code: 'ENOENT' })
     assert.equal(f.calls.detach, 1)
     assert.deepEqual(f.calls.removed, [f.id])
+    assert.deepEqual(f.calls.stopRequests, [{ sessionIds: [f.id] }])
     const second = await service.deleteSession(f.id, { media: 'keep' })
     assert.equal(second.deleted, false)
   } finally {
@@ -144,7 +147,7 @@ test('live session uses the private detach path and closes writers', async () =>
   const previousHome = process.env.DSH_HOME
   process.env.DSH_HOME = f.home
   try {
-    const calls = { sessionDetach: 0, agentDetach: 0, writerClose: 0, cacheDelete: 0 }
+    const calls = { sessionDetach: 0, agentDetach: 0, writerClose: 0, cacheDelete: 0, stopRequests: [] }
     const header = {
       type: 'session', version: 4, id: f.id, createdAt: 1234567890,
       cwd: join(f.home, 'project'), isSeeded: false, delegationDepth: 0,
@@ -210,7 +213,9 @@ test('live session uses the private detach path and closes writers', async () =>
         }
         return undefined
       },
-      async parallel() {},
+      async parallel(name, payload) {
+        if (name === 'workspace/session-stop') calls.stopRequests.push(payload)
+      },
       async waterfall(_name, _request, next) { return next() },
       emit() {},
     }
@@ -224,6 +229,7 @@ test('live session uses the private detach path and closes writers', async () =>
     assert.equal(calls.agentDetach, 1)
     assert.equal(calls.writerClose, 1)
     assert.equal(calls.cacheDelete, 1)
+    assert.deepEqual(calls.stopRequests, [{ sessionIds: [f.id] }])
   } finally {
     if (previousHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = previousHome
@@ -280,6 +286,7 @@ test('secure purge keeps shared attachments and removes unique media', async () 
       { scope: 's', attachmentId: unique, variantId: 'sha256:v', fileId: 'f1', bytes: 1, createdAt: 1, expiresAt: 2 },
       { scope: 's', attachmentId: shared, variantId: 'sha256:w', fileId: 'f2', bytes: 1, createdAt: 1, expiresAt: 2 },
     ] }))
+    const stopRequests = []
     const ctx = {
       logger: { warn() {}, error() {}, info() {} },
       get(name) {
@@ -289,7 +296,9 @@ test('secure purge keeps shared attachments and removes unique media', async () 
         if (name === 'workspaceRegistry') return { list() { return [] }, pinnedSessionIds: [], archivedSessionIds: [] }
         return undefined
       },
-      async parallel() {},
+      async parallel(name, payload) {
+        if (name === 'workspace/session-stop') stopRequests.push(payload)
+      },
       async waterfall(_name, _request, next) { return next() },
       emit() {},
     }
@@ -302,6 +311,7 @@ test('secure purge keeps shared attachments and removes unique media', async () 
     await assert.rejects(stat(cacheFile), { code: 'ENOENT' })
     const index = JSON.parse(await readFile(indexFile, 'utf8'))
     assert.deepEqual(index.records.map(record => record.attachmentId), [shared])
+    assert.deepEqual(stopRequests, [{ sessionIds: [ids[0]] }])
   } finally {
     if (previousHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = previousHome

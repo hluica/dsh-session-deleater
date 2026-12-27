@@ -15,15 +15,15 @@ export const ENTRY_ID = 'dsh-session-deleater'
 export const name = 'dsh-session-deleater'
 
 /** Required host services. Other lifecycle services are probed at call time. */
-export const inject = ['webServer', 'connection', 'connection.authentication', 'sessionPersistence']
+export const inject = ['webServer', 'connection', 'connection:authentication', 'sessionPersistence']
 
 /**
  * Owner-only admission for one request.
  *
- * DSH 0.3 admits a Web route before calling its handler and passes the admitted
+ * DSH 0.4 admits a Web route before calling its handler and passes the admitted
  * Peer as the handler's last argument; that Peer is the authoritative answer.
  * The `admit()` fallback covers carriers that supply no Peer, and it needs
- * `connection.authentication` injected: the service reads that sub-service, so
+ * `connection:authentication` injected: the service reads that sub-service, so
  * calling it from a scope without the injection throws.
  * @param ctx - Host context.
  * @param req - Node request.

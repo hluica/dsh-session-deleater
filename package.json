@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-session-deleater",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "type": "module",
   "description": "Safely delete a local DeepSeek Harness session, its projection cache, workspace references, and optional media.",
@@ -42,9 +42,9 @@
   },
   "engines": {
     "node": ">=20.0.0",
-    "dsh": "^0.3.0-rc.1"
+    "dsh": "^0.4.0-rc.1"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh": "^0.3.0-rc.1"
+    "@deepseek-ai/dsh": "^0.4.0-rc.1"
   }
 }

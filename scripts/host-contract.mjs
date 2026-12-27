@@ -27,7 +27,7 @@ export async function probeHost({ root, patchId, check }) {
   check(`an exported id constant equals the patch id (${patchId})`, identity !== undefined, `exported strings: ${strings.map(([name]) => name).join(', ') || 'none'}`);
   check('exports the required Host injections',
     Array.isArray(mod.inject)
-      && ['webServer', 'connection', 'sessionPersistence'].every(name => mod.inject.includes(name)),
+      && ['webServer', 'connection', 'connection:authentication', 'sessionPersistence'].every(name => mod.inject.includes(name)),
     JSON.stringify(mod.inject));
 
   const routes = [];
