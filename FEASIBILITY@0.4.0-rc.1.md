@@ -109,3 +109,27 @@
 - `npm test`：8 个场景通过，覆盖冷根与 `subagent`+`side` 级联、父存在禁止直删、live 根公开 stop 后经隔离后备释放、native 部分失败（含媒体引用保护）、能力缺失零写动作、secure 全量媒体清理、native journal 启动恢复、旧隔离区 journal 恢复。
 - `npm run verify` 与 `npm run build` 全部通过；工作区无残留 sidecar 或误建依赖树。`package.json` 版本 `0.2.0`，`engines.dsh`/peer 仍为 `^0.4.0-rc.1`。
 - **运行期验证（2026-12-27 重新启用后）**：通过 `plugin_manager.set_bundle` 启用 `@local/dsh-session-deleater` 返回 `application: applied`；`list_plugins` 中 `include:dsh-session-deleater` 为 `enabled: true`、`fiberPhase: active`、版本 `0.2.0`；Client `conversation.session.header.actions` 的 `session-deleater-header` 与 `sidebar.workspaces.session.menu.item` 的 `session-deleater-menu` 均为 active；未认证请求 `/session-deleater/api/health` 返回 `401`（路由已挂载）。未在实际 Host 上执行破坏性删除；真实原生锁与持久化行为仍以源码核对和隔离测试为证据。
+
+## 2026-12-27 删除后遗留核查（运行态）
+
+### 目的与范围
+
+- **问题**：新版通路完成一次冷会话删除后尚未重启；另有一次旧版通路删除的冷会话没有记录 ID，需要确认两次删除是否留下尚未清理的文件或索引痕迹。
+- **范围**：只读核对并清理确属两次删除对象的残留；不修改插件代码与版本，不改动仍被存活会话引用或按默认 safe 语义保留的媒体。
+
+### 可行性
+
+- **新通路对象**：`session-4b716d3e-8c8d-4127-97f8-021dcb9206d0`。其 `sessions` 目录、投影缓存行、Workspace 成员与 pin/archive、journal 条目、隔离目录均不存在；临时 spill 目录按该 ID 的 SHA-256 前 12 位未找到对应目录。
+- **旧通路对象**：从 Desktop Local Storage 的 LevelDB 日志中恢复出删除痕迹对应的 `session-442e022d-739c-4541-8cf7-0d57a97d0e9c`；日志显示其 `dsh.conversation.*` 与 `dsh.sidebar-right.v1.*` 两个键已在旧清理中删除。该 ID 的日志目录、缓存行、Workspace 引用、逻辑搜索索引行和 spill 目录均不存在。
+- **集合一致性**：磁盘会话目录 74 个，投影缓存 JSON 74 个且集合完全一致；Workspace 的 62 个成员引用均可对应现存会话，pin/archive 均为空；`pending.v1.json` 为空且 `.session-deleter-trash` 为空。健康搜索索引在清理前有 75 个会话，唯一多出的逻辑行就是新通路对象。
+
+### 核心进路
+
+- 保留 DSH 搜索索引的“可丢弃派生缓存”语义：不去删除索引整文件，而是核对 `dsh-session-search-sqlite` 的 `IndexWriter.removeSession()` 后，对目标 `session_key=76` 按同一顺序清理 `docs_fts`/`cjk_fts` 转发、`docs`、`paths`、`titles`、`stored_sessions` 与 `sessions`。清理前先通过 SQLite 在线备份保留临时副本，验证后删除备份。
+- 清理后索引剩余 74 个会话；上述各表针对不存在会话的逻辑孤儿计数均为 0，`PRAGMA quick_check` 返回 `ok`。客户端当前会话指针指向存活会话 `session-c65b1a30-1be4-4a89-b50f-055a9502e095`，两次删除对象的会话级 localStorage 键均处于删除状态。
+
+### 问题与解决办法
+
+- **原生删除不直接清全文索引**：搜索提供者通过 `session-persistence/flush`、`session/disposed` 和下一次查询/启动对账来遗忘消失的会话；因此刚删除未重启时，索引仍可能保留逻辑行。本次发现并清除了新通路对象对应的 27 条文档及关联行。该索引会增量回收空闲页，SQLite 文件/WAL 中可能暂存已删除页的历史字节，但已不是可查询的逻辑记录。
+- **旧通路未恢复出新残留**：旧对象 ID 仅出现在当时删除操作的客户端日志痕迹以及 SQLite 历史页中；没有发现需要再次删除的文件或引用。临时目录中存在两个更早的其他会话 spill 目录（与本次两个 ID 的哈希均不匹配），不能归因于这两个对象，未擅自清理。
+- **媒体边界**：默认 safe 模式保留附件、provider 上传索引和 request-image 缓存；本次以只读引用扫描确认存在未被当前日志引用的历史媒体，但无法将其中任一项唯一归因于旧对象，故全部保留。当前会话的日志、投影缓存和搜索索引因本对话包含两个 ID 文本而出现该字符串，属于存活会话自身内容，不是删除对象的残留。
