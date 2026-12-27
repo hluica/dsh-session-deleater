@@ -31,6 +31,8 @@ window.__ModuleLoader__.load({
     const T = zh ? {
       delete: '删除会话',
       title: '删除会话',
+      resultTitle: '删除操作结果',
+      resultHint: '请核对下方结果，再手动关闭此对话框。',
       confirm: '确认删除',
       cancel: '取消',
       close: '关闭',
@@ -64,6 +66,8 @@ window.__ModuleLoader__.load({
     } : {
       delete: 'Delete session',
       title: 'Delete session',
+      resultTitle: 'Deletion result',
+      resultHint: 'Review the result below, then close this dialog manually.',
       confirm: 'Delete',
       cancel: 'Cancel',
       close: 'Close',
@@ -332,6 +336,7 @@ window.__ModuleLoader__.load({
       const [completion, setCompletion] = React.useState(undefined)
       const dialogRef = React.useRef(null)
       const focusRef = React.useRef(null)
+      const closeRef = React.useRef(null)
       const previousFocus = React.useRef(null)
       const busyRef = React.useRef(false)
       busyRef.current = busy
@@ -391,6 +396,10 @@ window.__ModuleLoader__.load({
         return () => { cancelled = true }
       }, [sessionId, attempt])
 
+      React.useEffect(() => {
+        if (completion !== undefined) closeRef.current?.focus?.()
+      }, [completion])
+
       const title = preview?.displayTitle ?? displayTitle ?? sessionId
       const isLive = preview?.live === true
       const isRunning = preview?.running === true || running === true
@@ -437,12 +446,8 @@ window.__ModuleLoader__.load({
           if (navigationWarning !== undefined) warnings.push(navigationWarning)
           if (result?.mediaPending) warnings.push(T.mediaPending)
           if (result?.deleted === false) warnings.push(T.notFound)
-          if (warnings.length > 0 || result?.partialFailure || result?.quarantinePath) {
-            setCompletion({ ...result, warnings })
-            setBusy(false)
-            return
-          }
-          onClose()
+          setCompletion({ ...result, warnings })
+          setBusy(false)
         } catch (reason) {
           setError(reason?.message ?? String(reason))
           setDetails(reason?.payload)
@@ -475,9 +480,9 @@ window.__ModuleLoader__.load({
           'aria-describedby': 'dsd-desc',
           tabIndex: -1,
         },
-          h('div', { id: 'dsd-title', className: 'dsd-dialog-head' }, T.title),
+          h('div', { id: 'dsd-title', className: 'dsd-dialog-head' }, completion === undefined ? T.title : T.resultTitle),
           h('div', { className: 'dsd-dialog-body' },
-            h('div', { id: 'dsd-desc' }, loading ? T.previewing : T.description(title)),
+            h('div', { id: 'dsd-desc' }, loading ? T.previewing : completion !== undefined ? T.resultHint : T.description(title)),
             h('div', { className: 'dsd-muted' }, T.localOnly),
             h('div', { className: 'dsd-warning' }, T.external),
             isRunning ? h('div', { className: 'dsd-warning' }, T.running) : null,
@@ -526,7 +531,7 @@ window.__ModuleLoader__.load({
           ),
           h('div', { className: 'dsd-actions' },
             completion !== undefined
-              ? h('button', { type: 'button', className: 'dsd-btn', onClick: onClose }, T.close)
+              ? h('button', { ref: closeRef, type: 'button', className: 'dsd-btn', onClick: onClose }, T.close)
               : error !== undefined
                 ? h(React.Fragment, null,
                   h('button', { type: 'button', className: 'dsd-btn', disabled: busy, onClick: retry }, T.retry),
