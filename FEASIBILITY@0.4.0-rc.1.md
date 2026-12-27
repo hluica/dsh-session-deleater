@@ -157,4 +157,4 @@
 ### 问题与解决办法
 
 - 最初误以为公开 API 迁移改了 Client 的关闭逻辑；实际差异是旧路径 `quarantinePath` 恒真导致旧完成态从未暴露 `onClose()` 分支。修复不改变任何 Host/原生删除行为，仅消除对旧隔离目录字段的隐式依赖。
-- 验证：`npm test` 共 9 项通过（含新增 Client 回归测试）；`npm run verify` 与 `npm run build` 全量通过。运行期生效与 Slot 状态在重新启用/刷新后确认并回填。
+- 验证：`npm test` 共 9 项通过（含新增 Client 回归测试）；`npm run verify` 与 `npm run build` 全量通过。随后通过 `plugin_manager.set_bundle` 先禁用再启用 `@local/dsh-session-deleater`（均返回 `application: applied`），`list_plugins` 中 `include:dsh-session-deleater` 恢复为 `enabled: true`、`fiberPhase: active`；Client 的 `session-deleater-header`、`session-deleater-overlay` 均重新注册为 active，侧边栏菜单项仍沿用原注册。未再次在真实 Host 上执行破坏性删除或逐像素点击验证完成态；完成态停留逻辑由确认函数无 `onClose()` 的分支、结果态关闭按钮与新增回归测试锁定，页面若仍呈现旧行为可在刷新或下次启动后复测。
