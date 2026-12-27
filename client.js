@@ -42,8 +42,9 @@ window.__ModuleLoader__.load({
       external: '不会撤回已发送给模型 provider 的日志/图片，也不会删除导出文件、备份或工作区文件。',
       running: '该会话正在运行；删除会立即中断它。',
       hot: '这是已加载的热会话；当前进程内的内存资源会保留到重启。',
-      subagents: (n) => `将连带删除 ${n} 个子智能体会话。`,
+      subagents: (n) => `将连带删除 ${n} 个子会话或旁路会话。`,
       childOnly: '这是子智能体会话；父会话日志中的引用仍会保留。',
+      childBlocked: '父会话仍存在时不能直接删除子智能体会话；请删除父会话。',
       schedule: (n) => `有 ${n} 个计划任务引用该会话。`,
       scheduleDefault: '默认只停止正在运行的计划任务；已暂停/结束的任务会保留。',
       schedulePurge: '勾选后会一并删除所有引用该会话的计划任务。',
@@ -74,8 +75,9 @@ window.__ModuleLoader__.load({
       external: 'Does not retract logs/images already sent to a model provider, and does not delete exports, backups, or workspace files.',
       running: 'This session is running; deletion interrupts it immediately.',
       hot: 'This Session is loaded; in-memory Agent resources remain until the next restart.',
-      subagents: (n) => `${n} subagent session${n === 1 ? '' : 's'} will be deleted too.`,
+      subagents: (n) => `${n} child or side session${n === 1 ? '' : 's'} will be deleted too.`,
       childOnly: 'This is a subagent session; the parent log keeps its reference.',
+      childBlocked: 'A subagent cannot be deleted while its parent Session exists; delete the parent Session instead.',
       schedule: (n) => `${n} scheduled task${n === 1 ? '' : 's'} reference this session.`,
       scheduleDefault: 'Only running target tasks are stopped by default; paused or ended references remain.',
       schedulePurge: 'Ticking the media option also deletes every task that references this session.',
@@ -393,6 +395,9 @@ window.__ModuleLoader__.load({
       const isLive = preview?.live === true
       const isRunning = preview?.running === true || running === true
       const unsupported = preview?.canDelete === false
+      const blockedText = preview?.blockedCode === 'delete-child-unsupported'
+        ? T.childBlocked
+        : preview?.blockedReason ?? T.unsupported
       const disabled = loading || busy || unsupported
       const purgeLabel = preview?.scheduleRefs > 0 ? `${T.purge}；${T.schedulePurge}` : T.purge
 
@@ -481,7 +486,7 @@ window.__ModuleLoader__.load({
             preview?.childOnlyWarning ? h('div', { className: 'dsd-hint' }, T.childOnly) : null,
             preview?.scheduleRefs > 0 ? h('div', { className: 'dsd-hint' }, T.schedule(preview.scheduleRefs)) : null,
             preview?.scheduleRefs > 0 ? h('div', { className: 'dsd-hint' }, purge ? T.schedulePurge : T.scheduleDefault) : null,
-            unsupported ? h('div', { className: 'dsd-error' }, T.unsupported) : null,
+            unsupported ? h('div', { className: 'dsd-error' }, blockedText) : null,
             completion === undefined
               ? h('div', null,
                 h('label', { className: 'dsd-check' },

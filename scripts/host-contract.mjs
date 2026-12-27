@@ -81,6 +81,11 @@ export async function probeHost({ root, patchId, check }) {
   response = res.body === undefined ? undefined : JSON.parse(res.body);
   check('answers /health with ok', res.status === 200 && response?.ok === true, JSON.stringify(response));
   check('reports its API prefix and capabilities', response?.result?.api === '/session-deleater/api' && typeof response?.result?.capabilities === 'object', JSON.stringify(response?.result));
+  check('reports separated public native and live-release capability flags',
+    typeof response?.result?.capabilities?.nativeDelete === 'boolean'
+      && typeof response?.result?.capabilities?.liveRelease === 'boolean'
+      && typeof response?.result?.capabilities?.cacheGuard === 'boolean',
+    JSON.stringify(response?.result?.capabilities));
   check('does not claim hot readiness without live services', response?.result?.hotReady === false, JSON.stringify(response?.result));
 
   for (const cleanup of effects) {

@@ -117,6 +117,8 @@ export function apply(ctx) {
             deletedSubagents: error.deletedSubagents ?? [],
             remainingSessionIds: error.remainingSessionIds ?? [],
             partialFailure: error.partialFailure ?? false,
+            warnings: error.warnings ?? [],
+            mediaPending: error.mediaPending ?? false,
             quarantinePath: error.quarantinePath,
           })
           return
