@@ -24,4 +24,4 @@
 
 - 原测试的 `parallel()` 是空实现，无法发现字段改名；已改为记录停止请求并在冷删除、热删除与媒体清理测试中断言。
 - `npm run verify` 全绿（Host 契约探针与 `node --test tests/*.test.mjs`）；验证前清理了系统自动重建的 `.DS_Store`。`plugin_manager.list_bundles` 显示本 bundle 为 `enabled: true` 且无 `error`。
-- **待重启**：当前 Host 进程尚未载入该插件，需重启 DSH 后确认删除入口可用且删除时能发送新的停止请求。
+- **运行期验证（2026-12-27 重启后）**：`plugin_manager.list_plugins` 中 `include:dsh-session-deleater` 为 `enabled: true`、`fiberPhase: active`、无错误；`list_bundles` 中本 bundle 版本 `0.1.6`、`enabled: true`、`error: null`；`/session-deleater/api/health` 探测返回 `401 unauthorized`；用户确认 UI 无错误。未实际执行破坏性删除操作，停止请求的新载荷由测试覆盖。
