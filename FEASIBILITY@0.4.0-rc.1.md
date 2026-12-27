@@ -108,4 +108,4 @@
 
 - `npm test`：8 个场景通过，覆盖冷根与 `subagent`+`side` 级联、父存在禁止直删、live 根公开 stop 后经隔离后备释放、native 部分失败（含媒体引用保护）、能力缺失零写动作、secure 全量媒体清理、native journal 启动恢复、旧隔离区 journal 恢复。
 - `npm run verify` 与 `npm run build` 全部通过；工作区无残留 sidecar 或误建依赖树。`package.json` 版本 `0.2.0`，`engines.dsh`/peer 仍为 `^0.4.0-rc.1`。
-- 宿主插件在本轮开始时已被停用；代码、测试与静态验证完成后，再通过 `plugin_manager` 重新启用并记录运行结果。
+- **运行期验证（2026-12-27 重新启用后）**：通过 `plugin_manager.set_bundle` 启用 `@local/dsh-session-deleater` 返回 `application: applied`；`list_plugins` 中 `include:dsh-session-deleater` 为 `enabled: true`、`fiberPhase: active`、版本 `0.2.0`；Client `conversation.session.header.actions` 的 `session-deleater-header` 与 `sidebar.workspaces.session.menu.item` 的 `session-deleater-menu` 均为 active；未认证请求 `/session-deleater/api/health` 返回 `401`（路由已挂载）。未在实际 Host 上执行破坏性删除；真实原生锁与持久化行为仍以源码核对和隔离测试为证据。
